@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Comrade Studio</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand-mark">CS</div>
+        <div>
+          <h1>Comrade Studio</h1>
+          <p>Practice with purpose.</p>
+        </div>
+        <button id="signInBtn" class="primary">Sign in with Google</button
+        ><button id="signOutBtn" class="ghost hidden">Sign out</button>
+      </header>
+      <main>
+        <section id="welcome" class="hero">
+          <div>
+            <p class="eyebrow">YOUR PRACTICE SPACE</p>
+            <h2>Learn. Practice. Improve.</h2>
+            <p>
+              Sign in to request access to interactive MCQ tests. Approved tests
+              open securely inside this page.
+            </p>
+          </div>
+          <div class="hero-symbol">✦</div>
+        </section>
+        <section id="profilePanel" class="panel hidden">
+          <h2>Your profile</h2>
+          <label for="studentName">Name shown to the admin</label>
+          <div class="inline-form">
+            <input
+              id="studentName"
+              maxlength="80"
+              placeholder="Enter your name"
+            /><button id="saveNameBtn" class="primary">Save name</button>
+          </div>
+        </section>
+        <section id="notice" class="notice hidden" role="status"></section>
+        <nav id="adminTabs" class="tabs hidden">
+          <button class="tab active" data-tab="tests">Tests</button
+          ><button class="tab" data-tab="requests">Requests</button
+          ><button class="tab" data-tab="students">Students</button>
+        </nav>
+        <section id="adminPanel" class="panel hidden"></section>
+        <section id="studentTests" class="section">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">AVAILABLE LIBRARY</p>
+              <h2>Practice tests</h2>
+            </div>
+            <span id="testCount" class="count">0 tests</span>
+          </div>
+          <div id="testsList" class="test-grid">
+            <div class="empty">Connect Firebase to load tests.</div>
+          </div>
+        </section>
+        <section id="myRequests" class="section hidden">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">YOUR ACTIVITY</p>
+              <h2>My access requests</h2>
+            </div>
+          </div>
+          <div id="requestsList" class="request-list"></div>
+        </section>
+        <section id="runner" class="runner hidden">
+          <div class="runner-head">
+            <div>
+              <p class="eyebrow">INTERACTIVE TEST</p>
+              <h2 id="runnerTitle">Test</h2>
+            </div>
+            <button id="closeRunner" class="ghost">Close test</button>
+          </div>
+          <p class="safe-note">
+            This test runs in a restricted sandbox. Do not enter passwords or
+            sensitive personal information into a test.
+          </p>
+          <iframe
+            id="testFrame"
+            title="Interactive MCQ test"
+            sandbox="allow-forms allow-scripts"
+            referrerpolicy="no-referrer"
+          ></iframe>
+        </section>
+        <footer>
+          Comrade Studio <span>•</span> Simple practice, steady progress
+        </footer>
+      </main>
+    </div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,80 @@
+[
+  {
+    "name": "Student requests access and waits for approval",
+    "sanity": true,
+    "viewport": "desktop",
+    "covers": [
+      "Google sign-in",
+      "profile name",
+      "request access",
+      "pending status",
+      "Firestore access boundary"
+    ],
+    "description": "Checks that a student can save a name and request access without reading the test HTML before approval.",
+    "steps": [
+      "Sign in with a non-admin Google account",
+      "Save a student name",
+      "Request access to a visible test",
+      "Confirm Pending status",
+      "Try opening the test before approval"
+    ],
+    "expected": "The request is Pending and Firestore denies access to the HTML until an admin approves it."
+  },
+  {
+    "name": "Admin uploads and manages a test",
+    "viewport": "desktop",
+    "covers": [
+      "admin-only workspace",
+      "HTML upload",
+      "edit title and description",
+      "hide and show",
+      "delete test"
+    ],
+    "description": "Checks that the configured admin can create and manage test records.",
+    "steps": [
+      "Sign in with the configured admin account",
+      "Upload a small HTML file with a title",
+      "Hide the test and confirm it disappears from the student list",
+      "Show it again",
+      "Delete it after confirming"
+    ],
+    "expected": "Admin can upload, edit, hide, show and delete tests; students cannot use admin controls."
+  },
+  {
+    "name": "Admin approves and removes access",
+    "viewport": "desktop",
+    "covers": [
+      "requests list",
+      "approve",
+      "reject",
+      "remove access",
+      "student directory"
+    ],
+    "description": "Checks access status changes and removal are reflected in the student view.",
+    "steps": [
+      "As admin, open Requests",
+      "Approve a pending request",
+      "Confirm Approved status",
+      "Remove access and return to student view"
+    ],
+    "expected": "Approved users can read the test content; after access removal Firestore denies the content read."
+  },
+  {
+    "name": "Open an approved test in a sandboxed mobile iframe",
+    "viewport": "mobile",
+    "covers": [
+      "approved test launch",
+      "sandboxed srcdoc iframe",
+      "responsive mobile layout",
+      "sign out"
+    ],
+    "description": "Checks that approved HTML runs inside a restricted iframe on a phone-sized screen.",
+    "steps": [
+      "Sign in as an approved student",
+      "Tap Open test",
+      "Answer a question in the embedded test",
+      "Close the test and sign out"
+    ],
+    "expected": "The interactive test runs in the sandboxed iframe and the mobile layout remains usable."
+  }
+]
