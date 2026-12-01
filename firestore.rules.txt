@@ -4,6 +4,7 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function isAdmin() {
       return signedIn() && request.auth.token.email != null &&
+        request.auth.token.email_verified == true &&
         request.auth.token.email.lower() == 'omanadeveloper@gmail.com';
     }
     function owns(uid) { return signedIn() && request.auth.uid == uid; }
@@ -11,6 +12,21 @@ service cloud.firestore {
       return signedIn() &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)/access/$(testId)) &&
         get(/databases/$(database)/documents/users/$(request.auth.uid)/access/$(testId)).data.status == 'approved';
+    }
+    // A student may only file a PENDING request for a real, visible test,
+    // with the real title, a sane name, and a server timestamp.
+    function validAccess(testId) {
+      let d = request.resource.data;
+      let t = get(/databases/$(database)/documents/tests/$(testId)).data;
+      return d.keys().hasOnly(['uid','studentName','email','testId','testTitle','status','requestedAt']) &&
+        d.keys().hasAll(['uid','studentName','email','testId','testTitle','status','requestedAt']) &&
+        d.uid == request.auth.uid &&
+        d.email == request.auth.token.email &&
+        d.testId == testId &&
+        d.status == 'pending' &&
+        d.studentName is string && d.studentName.size() >= 2 && d.studentName.size() <= 80 &&
+        d.requestedAt == request.time &&
+        t.hidden == false && d.testTitle == t.title;
     }
     match /tests/{testId} {
       allow read: if isAdmin() || (signedIn() && resource.data.hidden == false);
@@ -26,29 +42,30 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create, update: if owns(uid) &&
         request.resource.data.keys().hasOnly(['name','email','displayName','updatedAt']) &&
-        request.resource.data.email == request.auth.token.email;
+        request.resource.data.email == request.auth.token.email &&
+        request.resource.data.name is string &&
+        request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 80 &&
+        (!('displayName' in request.resource.data) ||
+          (request.resource.data.displayName is string && request.resource.data.displayName.size() <= 200));
       allow delete: if isAdmin();
       match /access/{testId} {
         allow get, list: if owns(uid) || isAdmin();
-        allow create, update: if isAdmin() || (
-          owns(uid) &&
-          request.resource.data.keys().hasOnly(['uid','studentName','email','testId','testTitle','status','requestedAt']) &&
-          request.resource.data.uid == request.auth.uid &&
-          request.resource.data.email == request.auth.token.email &&
-          request.resource.data.testId == testId &&
-          request.resource.data.status == 'pending'
-        );
+        allow create, update: if isAdmin() || (owns(uid) && validAccess(testId));
         allow delete: if isAdmin();
       }
     }
     match /requests/{requestId} {
       allow get, list: if isAdmin();
+      // Doc ID must be uid_testId (blocks junk/malicious IDs and request flooding).
       allow create: if signedIn() &&
-        request.resource.data.uid == request.auth.uid &&
-        request.resource.data.email == request.auth.token.email &&
-        request.resource.data.status == 'pending' &&
-        request.resource.data.keys().hasOnly(['uid','studentName','email','testId','testTitle','status','requestedAt']);
-      allow update, delete: if isAdmin();
+        requestId == request.auth.uid + '_' + request.resource.data.testId &&
+        validAccess(request.resource.data.testId);
+      // Lets a student re-request after a rejection/removal (previously blocked).
+      allow update: if isAdmin() || (signedIn() &&
+        resource.data.uid == request.auth.uid &&
+        requestId == request.auth.uid + '_' + request.resource.data.testId &&
+        validAccess(request.resource.data.testId));
+      allow delete: if isAdmin();
     }
     match /{document=**} { allow read, write: if false; }
   }

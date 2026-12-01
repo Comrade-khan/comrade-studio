@@ -427,3 +427,14 @@ footer span {
     font-size: 32px;
   }
 }
+/* Notices float above content so they are seen wherever the page is scrolled */
+.notice {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  max-width: 520px;
+  margin: 0 auto;
+  z-index: 50;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}

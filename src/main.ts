@@ -19,6 +19,7 @@ import {
   query,
   where,
   serverTimestamp,
+  writeBatch,
 } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
 // SETUP: replace these values in src/main.ts and in firestore.rules.txt
@@ -47,16 +48,19 @@ const esc = (v: any) =>
         c
       ]!
   );
+let noticeTimer: any;
 function msg(s: string, bad = false) {
   $('notice').textContent = s;
   $('notice').className = 'notice' + (bad ? ' error' : '');
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => $('notice').classList.add('hidden'), bad ? 9000 : 5000);
 }
 function fail(e: any) {
   console.error(e);
   const c = e?.code || '';
   msg(
     c.includes('permission-denied')
-      ? 'Permission denied. Publish the rules and verify the admin email/access approval.'
+      ? 'You do not have permission to do that. If you were just approved, refresh the page.'
       : c.includes('unauthorized-domain')
         ? 'Add this website under Firebase Authentication → Settings → Authorized domains.'
         : c.includes('popup')
@@ -69,9 +73,8 @@ function card(t: any) {
   const s = access[t.id] || 'Not requested';
   const action =
     s === 'approved'
-      ? '<button class="primary open" data-id="' + t.id + '">Open test</button>'
-      : '<button class="primary request" data-id="' +
-        t.id +
+      ? '<button class="primary open" data-id=\"' + esc(t.id) + '">Open test</button>'
+      : '<button class="primary request" data-id=\"' + esc(t.id) +
         '" ' +
         (s === 'pending' ? 'disabled' : '') +
         '>' +
@@ -142,8 +145,10 @@ async function request(id: string) {
       status: 'pending',
       requestedAt: serverTimestamp(),
     };
-    await setDoc(doc(db, 'users', user.uid, 'access', id), data);
-    await setDoc(doc(db, 'requests', user.uid + '_' + id), data);
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'users', user.uid, 'access', id), data);
+    batch.set(doc(db, 'requests', user.uid + '_' + id), data);
+    await batch.commit();
     await loadAccess();
     await loadTests();
     await loadRequests();
@@ -154,9 +159,11 @@ async function request(id: string) {
 }
 async function openTest(id: string) {
   try {
-    const a = await getDoc(doc(db, 'users', user.uid, 'access', id));
-    if (!a.exists() || a.data().status !== 'approved')
-      throw Error('This test is not approved for your account.');
+    if (!admin) {
+      const a = await getDoc(doc(db, 'users', user.uid, 'access', id));
+      if (!a.exists() || a.data().status !== 'approved')
+        throw Error('This test is not approved for your account.');
+    }
     const c = await getDoc(doc(db, 'testContent', id));
     if (!c.exists())
       throw Error('Test content not found. Ask the admin to upload it again.');
@@ -234,11 +241,9 @@ onAuthStateChanged(auth, async u => {
   if (!u) {
     profile = null;
     access = {};
-    try {
-      await loadTests();
-    } catch (e) {
-      fail(e);
-    }
+    $('testCount').textContent = '';
+    $('testsList').innerHTML =
+      '<div class="empty">Sign in with Google to browse and request practice tests.</div>';
     return;
   }
   try {
@@ -268,14 +273,11 @@ async function renderAdmin() {
             esc(t.title) +
             '</strong><p class="muted">' +
             (t.hidden ? 'Hidden' : 'Visible') +
-            '</p></div><div class="admin-actions"><button class="small edit" data-id="' +
-            t.id +
-            '">Edit</button><button class="small toggle" data-id="' +
-            t.id +
+            '</p></div><div class="admin-actions"><button class="small edit" data-id=\"' + esc(t.id) +
+            '">Edit</button><button class="small toggle" data-id=\"' + esc(t.id) +
             '">' +
             (t.hidden ? 'Show' : 'Hide') +
-            '</button><button class="small danger delete" data-id="' +
-            t.id +
+            '</button><button class="small danger delete" data-id=\"' + esc(t.id) +
             '">Delete</button></div></div>'
         )
         .join('') || '<div class="empty">No tests uploaded.</div>') +
@@ -293,17 +295,19 @@ async function renderAdmin() {
           throw Error('HTML is too large; keep it under 850 KB.');
         const html = await file.text(),
           ref = doc(collection(db, 'tests'));
-        await setDoc(ref, {
+        const wb = writeBatch(db);
+        wb.set(ref, {
           title,
           description,
           hidden: false,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
-        await setDoc(doc(db, 'testContent', ref.id), {
+        wb.set(doc(db, 'testContent', ref.id), {
           html,
           updatedAt: serverTimestamp(),
         });
+        await wb.commit();
         msg('Test uploaded.');
         await renderAdmin();
         await loadTests();
@@ -331,15 +335,18 @@ async function renderAdmin() {
         if (!confirm('Delete this test and its content?')) return;
         try {
           const id = b.dataset.id;
-          await deleteDoc(doc(db, 'testContent', id));
-          await deleteDoc(doc(db, 'tests', id));
           const rs = await getDocs(
             query(collection(db, 'requests'), where('testId', '==', id))
           );
-          for (const r of rs.docs) {
-            await deleteDoc(r.ref);
-            await deleteDoc(doc(db, 'users', r.data().uid, 'access', id));
-          }
+          if (rs.size > 240) throw Error('Too many requests to delete at once.');
+          const db2 = writeBatch(db);
+          db2.delete(doc(db, 'testContent', id));
+          db2.delete(doc(db, 'tests', id));
+          rs.docs.forEach((r: any) => {
+            db2.delete(r.ref);
+            db2.delete(doc(db, 'users', r.data().uid, 'access', id));
+          });
+          await db2.commit();
           msg('Test deleted.');
           await renderAdmin();
           await loadTests();
@@ -395,12 +402,9 @@ async function renderAdmin() {
             esc(r.status) +
             '">' +
             esc(r.status) +
-            '</span></div><div class="admin-actions"><button class="small approve" data-id="' +
-            r.id +
-            '">Approve</button><button class="small reject" data-id="' +
-            r.id +
-            '">Reject</button><button class="small danger remove" data-id="' +
-            r.id +
+            '</span></div><div class="admin-actions"><button class="small approve" data-id=\"' + esc(r.id) +
+            '">Approve</button><button class="small reject" data-id=\"' + esc(r.id) +
+            '">Reject</button><button class="small danger remove" data-id=\"' + esc(r.id) +
             '">Remove access</button></div></div>'
         )
         .join('') || '<div class="empty">No requests.</div>') +
